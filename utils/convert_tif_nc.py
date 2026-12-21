@@ -185,9 +185,9 @@ def array_coords(image_transform, xoffset, px_w, rot1, yoffset, rot2, px_h):
     return get_array_coords
 
 def convert_tif_nc(base_location):
-    available_tifs = [name for name in glob.glob(base_location+'*RRS*nm.TIF')]
+    available_tifs = [name for name in glob.glob(base_location+'*_rrs_*nm*.TIF')]
     
-    for sub_product in ['rayleigh_corrected','relative_humidity','precipitable_water','SAA','SZA','VAA','VZA','Chla','TSS','Zsd']:
+    for sub_product in ['rho_rc','rayleigh_corrected','relative_humidity','precipitable_water','SAA','SZA','VAA','VZA','chla','tss','secchi']:
         available_tifs = available_tifs + [name for name in glob.glob(base_location+'*'+sub_product+'*.TIF')]
 
     tif            = available_tifs[0]
@@ -222,16 +222,19 @@ def convert_tif_nc(base_location):
         print(avail_tif)
         current_label = 'blank'
         if 'nm' in str(avail_tif):
-            if 'RRS' in str(avail_tif):
-                current_label = 'Rrs_' + avail_tif.split('_')[-1].split('.')[0].split('nm')[0]
+            if 'rrs' in str(avail_tif):
+                current_label = 'Rrs_' + avail_tif.split('_')[-2].split('nm')[0]
             if 'rayleigh_corrected' in str(avail_tif):
                 current_label = 'rayleigh_corrected_' + avail_tif.split('_')[-1].split('.')[0].split('nm')[0]
+            if 'rho_rc' in str(avail_tif):
+                current_label = 'rho_rc_' + avail_tif.split('_')[-2].split('nm')[0] #avail_tif.split('_')[-2].split('.')[0].split('nm')[0]
+
             if 'VZA' in str(avail_tif):
                 current_label = 'VZA_' + avail_tif.split('_')[-1].split('.')[0].split('nm')[0]
             if 'VAA' in str(avail_tif):
                 current_label = 'VAA_' + avail_tif.split('_')[-1].split('.')[0].split('nm')[0]
         else: 
-            for sub_product in ['relative_humidity','precipitable_water','SAA','SZA','VAA','VZA','Chla','TSS','Zsd']:
+            for sub_product in ['relative_humidity','precipitable_water','SAA','SZA','VAA','VZA','chla','tss','secchi']:
                 if sub_product in str(avail_tif): current_label = sub_product 
         print("Current label")
         print(current_label)
@@ -260,7 +263,6 @@ def convert_tif_nc(base_location):
     return Path(out_file_nc_labels)
 
 #base_location  = '/data/roshea/SCRATCH/Gathered/Scenes/OLI/LC08_L1TP_044034_20200708_20200912_02_T1/out/OLI_test_image_san_fran_XCI0001/044034/'
-#base_location  = '/data/roshea/SCRATCH/Gathered/Scenes/MSI/S2A_MSIL1C_20201017T155251_N0209_R054_T18SUG_20201017T193914/out/MSI_test_image_20201017_XCI0001/'
 
 #convert_tif_nc(base_location)
 
