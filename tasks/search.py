@@ -47,7 +47,7 @@ def search(self,
                 'overwrite'     : global_config.overwrite,
             }
             if 'sceneID' in sample_config.keys():
-                if scene not in sample_config['sceneID']:
+                if scene not in sample_config['sceneID'] and sample_config['sceneID'] not in scene:
                     print(scene,"not in", sample_config['sceneID'])
                     continue
 
@@ -120,6 +120,11 @@ def copy_from_stream(kwargs,remove=False):
             decompress(Path(tis_output_path),Path(kwargs['scene_path']),remove=remove)
             return True
         else:
+            tis_output_path = '/tis/stream/data/'+str(kwargs['scene_id']) + '.tar'
+            if Path(tis_output_path).exists():
+                decompress(Path(tis_output_path),Path(kwargs['scene_path']),remove=remove)
+                return True
+
             return False
 
 @app.task(bind=True, name='download', queue='download',priority=0)
@@ -189,6 +194,8 @@ def download(self,
     #sample_config.pop('scene_path')
     else: 
         downloaded_from_stream = copy_from_stream(kwargs)
+        from pipeline.postprocessing.extract_time_OLI import find_scene_time
+        if sample_config['sensor'] in 'OLI': find_scene_time(kwargs['scene_id'] )
         if not downloaded_from_stream:
             kwargs.pop('scene_path')
             sample_config.pop('scene_path')
@@ -234,6 +241,7 @@ def download(self,
         with outpath.joinpath('completed.csv').open('a+') as f:
             f.write(f'{scene_id}, {successful_search}\n')
     write_complete_file(outpath,scene_id,sensor,dataset)
+    assert(0)
 
     return kwargs
 
