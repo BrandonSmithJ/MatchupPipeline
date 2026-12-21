@@ -3,6 +3,8 @@ from ...utils import Location, DatetimeRange, get_credentials, decompress
 
 from datetime import datetime as dt
 from datetime import timedelta
+from datetime import timezone
+
 from functools import partial
 from pathlib import Path 
 from typing import Union 
@@ -49,34 +51,49 @@ def get_scenes_from_query(satellite,start,end,min_cloud_cover=0,max_cloud_cover=
         for i,start in enumerate(list_of_datetimes):
             if i+2>len(list_of_datetimes): continue
             if len(list_of_datetimes)>2: end = (dt.strptime(list_of_datetimes[i+1],'%Y-%m-%d') - timedelta(1)).strftime('%Y-%m-%d')    #list_of_datetimes[i+1]
-            alternate_url = f"https://catalogue.dataspace.copernicus.eu/resto/api/collections/{mission}/search.json?"+\
-            f"{instrument}"+\
-            f"{cloud_cover}"+\
-            f"startDate={start}T00:00:00Z&completionDate={end}T23:59:59Z"+\
-            f"&maxRecords={max_records}&"+\
-            f"processingLevel={processing_level}&"+\
-            f"box={bbox}"
-
-            #f"processorVersion=05.10&"+\
-            #f"processorVersion=05.00&"+\
-            
-            #if tileID != "": alternate_url = alternate_url + f"&tileId={tileID}"
+            #alternate_url = f"https://catalogue.dataspace.copernicus.eu/resto/api/collections/{mission}/search.json?"+\
+            #f"{instrument}"+\
+            #f"{cloud_cover}"+\
+            #f"startDate={start}T00:00:00Z&completionDate={end}T23:59:59Z"+\
+            #f"&maxRecords={max_records}&"+\
+            #f"processingLevel={processing_level}&"+\
+            #f"box={bbox}"
+            W,S,E,N = bbox.split(',')
+            alternate_url = f"https://catalogue.dataspace.copernicus.eu/odata/v1/Products?$filter=" + \
+                            f"OData.CSC.Intersects(area=geography'SRID=4326;POLYGON(({W} {N},{E} {N},{E} {S},{W} {S},{W} {N}))') and "+\
+                            f"contains(Name,'MSIL1C') and Collection/Name eq 'SENTINEL-2' and ContentDate/Start " + \
+                            f"gt {start}T00:00:00.000Z and ContentDate/Start lt {end}T23:59:59.000Z&" + \
+                             "$orderby=ContentDate/Start&$top=1000"
 
             url = alternate_url
             print(url)
-            #response = requests.get(url)
-            data_list=None
+            data_list = None
             while data_list is None:
                 try:
                     response = requests.get(url)
-                    data_list = response.json()['features'] 
+                    data_list = response.json()['value']
                 except:
+                    print("No/Invalid response from Copernicus, skipping...")
                     time.sleep(2)
                     pass
 
-            scene_ids = [d['properties']['title'].replace('.SAFE','') for d in data_list if filter_suffix in d['properties']['title']]
-            product_ids = [d['id'] for d in data_list if filter_suffix in d['properties']['title']]
-            dictionary_out = {p:s for p,s in zip(scene_ids,product_ids)}
+            scene_ids = [d['Name'].replace('.SAFE', '') for d in data_list if '.SAFE' in d['Name']]
+            product_ids = [d['Id'] for d in data_list if '.SAFE' in d['Name']]
+            dictionary_out = {p: s for p, s in zip(scene_ids, product_ids)}
+
+
+            #data_list=None
+            #while data_list is None:
+            #    try:
+            #        response = requests.get(url)
+            #        data_list = response.json()['features'] 
+            #    except:
+            #        time.sleep(2)
+            #        pass
+
+            #scene_ids = [d['properties']['title'].replace('.SAFE','') for d in data_list if filter_suffix in d['properties']['title']]
+            #product_ids = [d['id'] for d in data_list if filter_suffix in d['properties']['title']]
+            #dictionary_out = {p:s for p,s in zip(scene_ids,product_ids)}
             print("Found: ", len(dictionary_out))
 
             #full_dictionary.update(dictionary_out)
@@ -88,7 +105,9 @@ def get_scenes_from_query(satellite,start,end,min_cloud_cover=0,max_cloud_cover=
                 #print(scene_id_base)
                 matching_scenes = [matching_scene for matching_scene in keys if scene_id_base in matching_scene]
                 datetimes             = [datetime.datetime.strptime(matching_scene.split('_')[-1], "%Y%m%dT%H%M%S") for matching_scene in matching_scenes]
-                most_recent_datetime  = max(dt for dt in datetimes if dt < datetime.datetime.now())
+                #print(datetimes)
+                now_utc = datetime.datetime.now(timezone.utc).replace(tzinfo=None)
+                most_recent_datetime  = max(dt for dt in datetimes if dt < now_utc) #datetime.datetime.now())
                 most_recent_scene_id  = scene_id_base + '_' + most_recent_datetime.strftime("%Y%m%dT%H%M%S")
                 #print(matching_scenes,most_recent_scene_id)
                 scenes_to_keep.append(most_recent_scene_id)

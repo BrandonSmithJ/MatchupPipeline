@@ -32,7 +32,7 @@ def get_scenes_from_query(satellite,start,end,min_cloud_cover=0,max_cloud_cover=
             short_names = ["PACE_OCI_L1B_SCI"]
 
         if satellite in ['EMIT']:
-            short_names = ["EMITL1BRAD"]
+            short_names = ["EMITL1BRAD"]#,"EMITL2ARFL"]
   
         if satellite in ['MOD']:
             short_names = ["MODISA_L1","MODIST_L1"] #MODIST_L1 #MODIST_L1_GEO #MODISA_L1_GEO
@@ -166,14 +166,19 @@ class earth_access(BaseSource):
         overwrite     : bool = False,     # Whether to overwrite an already existing file
     ) -> Path:                            # Return path to the downloaded scene
         """ Download the requested scene from  """
-        complete, output = self.get_output(scene_folder, scene_id, overwrite)
+        if sensor in ['OLCI']:
+            complete, output = self.get_output(scene_folder, scene_id.replace('.zip','.SEN3'), overwrite)
+        else:
+            complete, output = self.get_output(scene_folder, scene_id, overwrite)
+        
         import datetime
         from pathlib import Path
         suffixes = {'EMIT': '.nc',
                     'MOD' : '.bz2',
                     'PACE': '.nc',
                     'OCI' : '.nc',
-                    'VI'  : '.nc',}
+                    'VI'  : '.nc',
+                    'OLCI': ''}
         
 
         suffix = suffixes[sensor]
@@ -182,7 +187,12 @@ class earth_access(BaseSource):
                 scene_id_OBS      = scene_id.replace('_RAD_',"_OBS_")
                 scene_details_OBS = '/'.join(str(scene_details).split('/')[:-1]) + '/' + scene_id_OBS + '.nc'
                 OCIDownloadManager(scene_details_OBS,scene_id_OBS,output,remove_uncompressed=False,suffix='.nc')
-            
+           
+                scene_id_L2A      = scene_id.replace('_L1B_RAD_',"_L2A_RFL__")
+                scene_details_L2A ='/'.join(str(scene_details).split('/')[:]).replace('L1B_RAD','L2A_RFL').replace('EMITL1BRAD','EMITL2ARFL')
+                OCIDownloadManager(scene_details_L2A,scene_id_L2A,output,remove_uncompressed=False,suffix='.nc')
+
+
             if sensor == "VI":
                 scene_id_GEO      = scene_id.replace('.L1A.','.GEO.')
                 scene_details_GEO = scene_details.replace('.L1A.','.GEO.')
@@ -195,7 +205,7 @@ class earth_access(BaseSource):
                 scene_id_GEO      = Path(scene_details.replace('cmr/','')).parent
 
 
-                aqua_or_terra     = 'AQUA_MODIS.' if scene_id.split('.')[0][0] == 'A' else 'AQUA_TERRA.'
+                aqua_or_terra     = 'AQUA_MODIS.' if scene_id.split('.')[0][0] == 'A' else 'TERRA_MODIS.'
                 format_string     = "%Y%j%H%M%S"
                 datetime_object   = datetime.strptime(scene_id.split('.')[0][1:], format_string)
                 formatted_scene_id_GEO_0 = datetime_object.strftime("%Y%m%dT%H%M%S.GEO.hdf")
@@ -220,4 +230,7 @@ class earth_access(BaseSource):
                 decompress(Path(archive), output)
    #archive = output.joinpath(f'{scene_id}.zip')
             output.joinpath('.complete').touch()
+            if sensor in ['OLCI']:
+                scene_id = scene_id.replace('.zip','.SEN3')
+                return output.joinpath(f'scene_id')
         return output.joinpath(f'{scene_id}.nc') 
