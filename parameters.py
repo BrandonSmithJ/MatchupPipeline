@@ -123,7 +123,11 @@ ac_parameters.add_argument('--ac_path',   nargs=2, action='append',
     default=[[  'l2gen', config.l2gen_path], 
              ['polymer', config.polymer_path], 
              ['acolite', config.acolite_path],
-             ['aquaverse', config.aquaverse_path],],
+             ['aquaverse', config.aquaverse_path],
+             ['isofit', config.isofit_path],
+             ['ocsmart', config.ocsmart_path], 
+             ],
+             
     help='Set the install path for any AC methods\n'+
          'Multiple AC paths can be set by using --ac_path multiple times\n\n')
 
@@ -175,6 +179,9 @@ extract_parameters.add_argument('--extract_window', type=int,
     default=config.extract_window,
     help='Pixels to extract around the center pixel (e.g. 1 -> 3x3 window)')
 
+extract_parameters.add_argument('--exclude_window', type=int,
+    default=config.exclude_window,
+    help='Pixels to exclude around the center pixel (e.g. 1 -> 3x3 window)')
 #===================================
 #    Plotting Parameters
 #===================================
