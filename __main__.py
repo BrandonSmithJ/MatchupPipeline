@@ -129,7 +129,7 @@ def load_insitu_data(global_config : Namespace) -> pd.DataFrame:
     datasets_grouped = {}
     for key in [ i for i in pd.concat(datasets[0]).keys().to_list() if i != 'scene_id']: 
         datasets_grouped[key]      = pd.concat(datasets[0]).groupby('scene_id')[key].apply(list).reset_index(name=key)
-        if key in ['sensor',  'scene_details', 'scene_folder', 'overwrite', 'Provider', 'dataset']: #'date' #datetime
+        if key in ['sensor',  'scene_details', 'scene_folder', 'overwrite', 'dataset']: #PRovider #'date' #datetime
             datasets_grouped[key][key] = datasets_grouped[key][key].map(set_func)
    
     datasets_grouped_out = datasets_grouped['sensor'].set_index('scene_id')
@@ -138,7 +138,39 @@ def load_insitu_data(global_config : Namespace) -> pd.DataFrame:
         datasets_grouped_out       = datasets_grouped_out.join(datasets_grouped[key].set_index('scene_id'))
    
     datasets_grouped_out['scene_id'] = datasets_grouped_out.index
-    
+    import os,csv,subprocess,sys,time
+    if global_config.sensors[0] in ['OLI']:
+        scene_ids = datasets_grouped_out['scene_id'].values
+        already_downloaded = []
+        need_to_download   = []
+        for scene_id in scene_ids:
+            if os.path.exists('/tis/stream/data/' + scene_id +'.tar') or os.path.exists('/tis/stream/data/' + scene_id +'.tar.gz'):
+                already_downloaded.append(scene_id)
+            else:
+                need_to_download.append(scene_id)
+        
+        with open(global_config.insitu_path.joinpath(global_config.datasets[0]).joinpath('already_downloaded.csv'), 'w', newline='') as csvfile:
+            writer = csv.writer(csvfile)
+            for scene_id in already_downloaded:
+                writer.writerow([scene_id])
+
+        with open(global_config.insitu_path.joinpath(global_config.datasets[0]).joinpath('need_to_download.csv'), 'w', newline='') as csvfile:
+            writer = csv.writer(csvfile)
+            for scene_id in need_to_download:
+                writer.writerow([scene_id])
+        
+        #print("Submitting: ", scene_id)
+        try:
+            result = subprocess.run([sys.executable, '/tis/m2cross/scratch/f003/roshea/matchup_pipeline_dev_test/pipeline/API/sources/usgs_manual_download.py', '--scene_id_file', str(global_config.insitu_path.joinpath(global_config.datasets[0]).joinpath('need_to_download.csv'))], capture_output=True, text=True,timeout=10)
+            print(result.stdout)
+        except subprocess.TimeoutExpired as e:
+            print(f"Command timed out after {e.timeout} seconds.")
+            print("Partial stdout:", e.stdout)
+            print("Partial stderr:", e.stderr)
+
+        datasets_grouped_out = datasets_grouped_out[datasets_grouped_out.index.isin(already_downloaded)]
+        
+
     if global_config.timeseries_or_matchups == 'matchups': return pd.concat(datasets)
     if global_config.timeseries_or_matchups == 'timeseries' and dataset_path.exists(): return datasets_grouped_out #pd.concat(datasets[0])
 
@@ -255,7 +287,7 @@ def main2(gc, data, i, debug=True):
             'queues'      : ['search','download','correct','extract','plot','celery','write',unique_uuid],
             #'queues'      : ['search', 'celery'],
             'concurrency' : 4,
-            'slurm_kwargs': {'partition' : 'ubuntu20','exclude':'slrm[0001-0051]'}, #'exclude':'slrm[0001-0041],slrm[0046-0055]'},
+            'slurm_kwargs': {'partition' : 'ubuntu20','exclude':'slrm[0001-0010]'}, #'exclude':'slrm[0001-0041],slrm[0046-0055]'},
         },
     ]
     print("UUID is:",unique_uuid)
@@ -267,6 +299,33 @@ def main2(gc, data, i, debug=True):
         if 'scene_id' in data.keys():
             if gc.scene_id not in data['scene_id']: return 0#'T18SUG' '044033' 'T2017252150500'
         pipeline.delay(data)
+
+import subprocess
+
+def count_running_slurm_jobs(username):
+    # squeue command to get job status for a specific user
+    # -u <username>: filter by user
+    # -t RUNNING: filter by RUNNING state
+    # -h: no header
+    # -o %i: only output job ID
+    command = ['squeue', '-u', username, '-t', 'RUNNING', '-h', '-o', '%i']
+    
+    try:
+        # Execute the command and capture the output
+        result = subprocess.run(command, capture_output=True, text=True, check=True)
+        # Split the output into lines (each line is a job ID) and count them
+        job_ids = result.stdout.strip().split('\n')
+        # If there are no jobs, job_ids might be an empty list or ['']
+        if job_ids == [''] or not job_ids:
+            return 0
+        return len(job_ids)
+    except subprocess.CalledProcessError as e:
+        print(f"Error running squeue command: {e.stderr}")
+        return 0
+    except FileNotFoundError:
+        print("squeue command not found. Is Slurm installed and in the system's PATH?")
+        return 0
+
 
 
 
@@ -318,6 +377,14 @@ def main(debug=True,skip_processing=False):
 
             [proc.join(timeout=0) for proc in processes if proc.is_alive()]
         [ process.join(timeout=0) for process in processes if process.is_alive()]
+        username = 'roshea'
+        count = count_running_slurm_jobs(username)
+        print(f"User {username} has {count} running Slurm jobs.")
+        while count>0:
+            time.sleep(15)
+            count = count_running_slurm_jobs(username)
+            print(f"User {username} has {count} running Slurm jobs.")
+    
     from .utils.combine_csvs      import combine_csvs
     from .create_csv              import main as main_create_csv
     from .Plot.plot_timeseries import main as main_plot_timeseries
