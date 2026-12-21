@@ -16,7 +16,8 @@ def extract(self,
 		'lat'      : sample_config['lat'],
 		'lon'      : sample_config['lon'],
 		'window'   : global_config.extract_window,
-	}
+	        'exclude_window' : global_config.exclude_window,
+                }
 	kwargs['extracted'] = extract_window(**kwargs)
 	kwargs.update(sample_config)
 	return kwargs
