@@ -36,7 +36,9 @@ def get_variables(data : Dataset) -> dict:
         if '_' in var:
             key, val = var.rsplit('_', 1) 
             try:    names[key].append( (var, int(val)) ) # e.g. Rrs_412
-            except: names[var] = var                     # e.g. l2_flags
+            except: 
+                try:    names[key].append( (var, int(val.replace('nm',''))))
+                except: names[var] = var                     # e.g. l2_flags
 
         # Attempt to separate variable into string prefix / int suffix
         # e.g. Rw412 -> (Rw, 412) 
@@ -122,6 +124,7 @@ def extract_window(
     lat      : float, # Center latitude of window to extract 
     lon      : float, # Center longitude of window to extract 
     window   : int,   # Size of window to extract (e.g. 1 -> 3x3)
+    exclude_window : int,  # Size of window to exclude (e.g. 1 -> 3x3)
 ) -> dict:            # Returns dict of {all variables : window}
     """ Extract geolocated window from the given netCDF file """
     assert(inp_file.exists()), f'Input file {inp_file} does not exist'
@@ -182,6 +185,15 @@ def extract_window(
                     vars_single[key] = extract(data[key][:])
                     if data[key].ndim == 3:
                         vars_single[key] = list(map(list, vars_single[key]))
+            #exclude 3x3
+            
+            if exclude_window:
+                idxs_not_inner_3x3 = [k for k,i in enumerate(raw_idxs) if not (np.abs(i[0])<=exclude_window and np.abs(i[1])<=exclude_window)]
+
+                for var in vars_single.keys(): vars_single[var] = [ vars_single[var][i] for i in idxs_not_inner_3x3 ]
+                for var in vars_double.keys(): vars_double[var] = [ vars_double[var][i] for i in idxs_not_inner_3x3 ]
+
+
             vars_single_dict[lat_lon_str] = vars_single
             vars_double_dict[lat_lon_str] = vars_double
             vars_bands_dict[lat_lon_str]  = vars_bands 
