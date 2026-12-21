@@ -70,7 +70,7 @@ def fix_projection(y, lon, lat, reproject=True, exact=True,nearestNeighborInterp
         
        
         tree = KDTree(np.c_[lonlat[0].ravel(), lonlat[1].ravel()])
-        value, index = tree.query(np.transpose([grid[0].ravel(), grid[1].ravel()]), k=1,distance_upper_bound=0.01)        
+        value, index = tree.query(np.transpose([grid[0].ravel(), grid[1].ravel()]), k=1,distance_upper_bound=distance_upper_bound)        
         y_nan[np.isfinite(value),:] = y[index[np.isfinite(value)],:]
         
         y_nan = y_nan.reshape((np.shape(grid[0])[0],np.shape(grid[0])[1],np.shape(y[-1])[0]))
