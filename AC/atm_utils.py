@@ -165,8 +165,8 @@ def execute_cmd(
         out, err = process.communicate()
     finally: timeout.cancel()
 
-    err = err.decode('utf-8').replace('\n\n\n', '\n')
-    out = out.decode('utf-8').replace('\n\n\n', '\n')
+    err = err.decode('utf-8', errors='replace').replace('\n\n\n', '\n')
+    out = out.decode('utf-8', errors='replace').replace('\n\n\n', '\n')
 
     # Raise an exception if the process did not complete sucessfully
     if raise_e and process.returncode != 0:

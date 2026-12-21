@@ -11,7 +11,7 @@ from pathlib import Path
 import os
 import psycopg2
 
-AQV_version = "202405"
+AQV_version = "202610"
 
 try: 
     from ....utils import Location, assert_contains
@@ -37,7 +37,7 @@ def run_aquaverse_pull_tar(scene_id,output_folder,timeout=600,stream_output_path
     from subprocess import Popen, PIPE, check_output, STDOUT
     from pathlib import Path
     import shutil
-    for suffix in ['_rrs','_rayleigh_processed','']:
+    for suffix in [f'_rrs_AQV{AQV_version}',f'_rho_rc_AQV{AQV_version}'] : #['_rrs','_rayleigh_processed','']:
         downloaded_rrs = stream_output_path + scene_id + f'{suffix}.tar.gz'
         output_rrs     = output_folder + '/'+ scene_id + f'{suffix}.tar.gz'
         if (not os.path.exists(output_rrs) or overwrite) and os.path.exists(downloaded_rrs): 
@@ -64,7 +64,7 @@ def run_aquaverse_pull_tar(scene_id,output_folder,timeout=600,stream_output_path
             # tar.extractall(output_folder)
             tar.close()
 
-    for suffix in [f"_Chla_AQV{AQV_version}",f"_TSS_AQV{AQV_version}",f"_Zsd_AQV{AQV_version}"]:
+    for suffix in [f"_chla_AQV{AQV_version}",f"_tss_AQV{AQV_version}",f"_secchi_AQV{AQV_version}"]:
         downloaded_rrs = stream_output_path + scene_id + f'{suffix}.TIF'
         output_rrs     = output_folder + '/'+ scene_id + f'{suffix}.TIF'
         if (not os.path.exists(output_rrs) or overwrite) and os.path.exists(downloaded_rrs):
@@ -108,12 +108,13 @@ def run_aquaverse_ancillary(sensor,scene_id, AQV_location,timeout=600,stream_bac
     date_out_end   = date_out_end.strftime('%Y-%m-%d')
     # year  = scene_id.split('_')[2].split('T')[0][0:4]
     # month = scene_id.split('_')[2].split('T')[0][4:6]
-    AQV_pull_tar = str(AQV_location)+'/ancillary_AQV'
-    len_available_ancillary_files = check_ancillary_present(date_out_start)
-    if len_available_ancillary_files < 2:
-        print(AQV_pull_tar,date_out_start,date_out_end)
-        running_procs = Popen([AQV_pull_tar, str(stream_backend_path), str(stream_env_path), str(date_out_start), str(date_out_end) ], stdout=PIPE, stderr=PIPE)
-        run_subprocess(running_procs,timeout=timeout)   
+    if False:
+        AQV_pull_tar = str(AQV_location)+'/ancillary_AQV'
+        len_available_ancillary_files = check_ancillary_present(date_out_start)
+        if len_available_ancillary_files < 2:
+            print(AQV_pull_tar,date_out_start,date_out_end)
+            running_procs = Popen([AQV_pull_tar, str(stream_backend_path), str(stream_env_path), str(date_out_start), str(date_out_end) ], stdout=PIPE, stderr=PIPE)
+            run_subprocess(running_procs,timeout=timeout)   
 
 def check_job_id(out,timeout,output_path,job_id_list,AQV_error_path,stream_backend):
     import time
@@ -225,7 +226,7 @@ def run_aquaverse_switch(scene_id, AQV_location,timeout=3600,stream_backend_path
 
     if product_selector == "Rrs":
         product_generation = str(AQV_location)  + '/MDN_AC_AQV'
-        output_path        = stream_output_path + f'{scene_id}_rrs.tar.gz'
+        output_path        = stream_output_path + f'{scene_id}_rrs_AQV{AQV_version}.tar.gz'
         
     if product_selector == "downstream": 
         product_generation = str(AQV_location)  + '/downstream_product_generation_AQV'
@@ -305,7 +306,6 @@ def run_aquaverse(
 
     """
     assert_contains(VALID, sensor, 'aquaverse sensor')
-
     # Setup paths
     inp_file = Path(inp_file).absolute()
     if sensor in ['MSI']: 
@@ -343,22 +343,22 @@ def run_aquaverse(
         if prod_level>0: 
             print("Running Aquaverse Rayleigh correction...")
             #run_aquaverse_rayleigh(scene_id, ac_path,timeout=timeout*60,overwrite = overwrite, job_id_list=job_id_list)
-            run_aquaverse_switch(scene_id, ac_path,timeout=timeout*60,overwrite = overwrite, job_id_list=job_id_list,product_selector='rayleigh')
+            #run_aquaverse_switch(scene_id, ac_path,timeout=timeout*60,overwrite = overwrite, job_id_list=job_id_list,product_selector='rayleigh')
         if prod_level>1:
             print("Running Aquaverse Rrs correction...")
             # Run aquaverse correction
             #run_aquaverse_MDN_AC(scene_id, ac_path,timeout=timeout*60,overwrite = overwrite, job_id_list=job_id_list)
-            run_aquaverse_switch(scene_id, ac_path,timeout=timeout*60,overwrite = overwrite, job_id_list=job_id_list,product_selector='Rrs')
+            #run_aquaverse_switch(scene_id, ac_path,timeout=timeout*60,overwrite = overwrite, job_id_list=job_id_list,product_selector='Rrs')
         if prod_level>2:
             print("Running Aquaverse downstream product generation...")
             #run_aquaverse_MDN_downstream_products(scene_id, ac_path,timeout=timeout*60,overwrite = overwrite, job_id_list = job_id_list)
-            run_aquaverse_switch(scene_id, ac_path,timeout=timeout*60,overwrite = overwrite, job_id_list=job_id_list,product_selector='downstream')
+            #run_aquaverse_switch(scene_id, ac_path,timeout=timeout*60,overwrite = overwrite, job_id_list=job_id_list,product_selector='downstream')
 
 
         run_aquaverse_pull_tar(scene_id, out_file.parent.as_posix(),timeout=int(timeout*60/10),stream_output_path = '/tis/stream/data/')
         
         # Ensure the expected file exists
-        outputs = list(out_file.parent.glob('*RRS*nm.TIF')) if prod_level > 1 else list(out_file.parent.glob('*rayleigh_corrected*nm.TIF'))
+        outputs = list(out_file.parent.glob('*_rrs_*.TIF')) if prod_level > 1 else list(out_file.parent.glob('*_rho_rc_*nm.TIF'))
         if len(outputs) <= 1:
             msg = f'Aquaverse failure. Output directory contents: {outputs}'
             if 'Scenes' in settings['inputfile'] and sensor in settings['inputfile'] and False:

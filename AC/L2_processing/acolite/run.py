@@ -38,6 +38,7 @@ VALID = [
     'EMIT',
     'PACE',
     'OCI',
+    'VI',
     ]
 
 
@@ -110,7 +111,7 @@ def run_acolite(
         if not inp_file.exists():
             inp_file = inp_file.parent
             inp_file = [i for i in inp_file.glob('*S2*')][0]
-    if sensor in ['OLCI']: inp_file = Path(inp_file).joinpath(str(inp_file.stem) + inp_file.suffix) 
+    if sensor in ['OLCI']: inp_file = Path(inp_file).joinpath(str(inp_file.stem) + '.SEN3') 
 
 
     out_file = Path(out_dir).absolute().joinpath('acolite.nc')
@@ -137,16 +138,18 @@ def run_acolite(
             'EARTHDATA_u'    : username,
             'EARTHDATA_p'    : password,
             'verbosity'      : 2,
+            'save_ancillary' : 1,
+
         }
 
         # Add bounding box
         if location is not None:
             settings.update({'limit': location.get_bbox('swne')})
         settings.update(extra_cmd)
+        if sensor in ['VI']: ret = ac.viirs.viirs_l1a_to_l1b(str(inp_file), local =Path(inp_file).parent)
 
         # Run acolite using the given settings
         ac.acolite.acolite_run(settings=settings)
-
         # Ensure the expected file exists
         outputs = list(out_file.parent.glob('*L2W.nc'))
         if len(outputs) != 1:

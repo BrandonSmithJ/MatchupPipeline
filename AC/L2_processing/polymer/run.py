@@ -81,7 +81,47 @@ def run_polymer(
 
     # MODIS & VIIRS require l2gen to be run first
     if sensor in ['VI', 'MOD', 'MODA', 'MODT']:
-        inp_file = out_file.with_name('l2gen.nc')
+        input_file   = inp_file #inp_file.parent.parent.parent.joinpath(inp_file.parent.parent.parent.name + '.nc')
+        geo_file     = input_file.with_suffix('.GEO')
+        filename_l1c = out_dir.joinpath(inp_file.parent.stem + '.L1C.nc') if sensor in ['VI'] else  out_dir.joinpath(inp_file.stem + '.L1C.nc')
+        nbands = 10
+
+
+
+
+        if sensor in ['MOD']:
+            nbands = 16
+            input_file   = inp_file.joinpath(inp_file.name)
+            geo_file     = input_file.with_suffix('.GEO')
+            from ..l2gen.run  import generate_MODIS_L1B
+            filename_l1b = Path(str(filename_l1c).replace('.L1C.','.L1B.'))
+            l2gen_path   = config.l2gen_path 
+            if location is not None:
+                keys = ['north', 'south', 'east', 'west']
+                bbox = location.get_bbox('nsew', dict_keys=keys)
+                extra_cmd.update(bbox)
+            input_file     = generate_MODIS_L1B(sensor, input_file, filename_l1b, l2gen_path, overwrite,**extra_cmd)
+
+
+
+        gains        = ' '.join(['1.0']*nbands) 
+
+        cmd = 'l2gen ifile="{}" geofile="{}" ofile="{}" ' \
+                'l2prod="rhot_nnn polcor_nnn sena senz sola solz latitude longitude" ' \
+                'gain="{}" atmocor=0 aer_opt=-99 brdf_opt=0'.format(input_file, geo_file, filename_l1c, gains)
+        
+        if location is not None:
+            keys = ['north', 'south', 'east', 'west']
+            bbox = location.get_bbox('nsew', dict_keys=keys)
+            if sensor in ['VI']:
+                for direction,value in bbox.items(): cmd = cmd + f' {direction}={value}'
+
+        if os.system(cmd):
+            print('exiting l2gen')
+            exit(1)
+
+
+        inp_file = filename_l1c #out_file.with_name('l2gen.nc')
         assert(inp_file.exists()), 'Must run l2gen prior to polymer for MODIS & VIIRS'
 
     # Only run if output doesn't yet exist, or we want to overwrite
@@ -91,7 +131,7 @@ def run_polymer(
             filename = inp_file.joinpath("xfdumanifest.xml")
         else:
             filename = inp_file
-        if location is not None:
+        if location is not None and sensor not in ['MOD','MODA','MODT','VI']:
             extra_cmd.update({
             'coords' : {
                 'south' : [location.s, (location.e + location.w)/2.],
@@ -192,16 +232,35 @@ def run_polymer(
         # bands = param.bands_lut
         # if len(bands) and name == 'OLCI':
         #     atm_kwargs['bands_rw'] = sorted(bands + [681, 709])
-
+        atm_kwargs = {
+        'thres_Rcloud': -1,
+        'thres_Rcloud_std': -1,
+        }
+        
+        if sensor in ['MOD']: 
+            atm_kwargs.update({'bands_rw':[412,443,469,488,531,547,555,645,667,678,748,859,869,1240]})
         #force_ipv4()
         os.environ['WGETRC'] = Path(__file__).parent.parent.parent.parent.resolve().joinpath('credentials', 'eosdis_wgetrc').as_posix()
-        ancillary_path = inp_file.joinpath('ANCILLARY', 'METEO') if 'l2gen.nc' not in str(inp_file) else inp_file.parent.joinpath('ANCILLARY', 'METEO') 
+        ancillary_path = inp_file.joinpath('ANCILLARY', 'METEO') if 'l2gen.nc' not in str(inp_file) and 'L1C' not in str(inp_file)  else inp_file.parent.joinpath('ANCILLARY', 'METEO') 
         Path(ancillary_path).mkdir(parents=True, exist_ok=True)
         # monkeypatch to fix pardees certificate errors
         import ssl
         ssl._create_default_https_context = ssl._create_unverified_context
         inp_file = str(inp_file)
         out_file = str(out_file)
+        if 'eline' in kwargs.keys():
+            if kwargs['eline'] <= kwargs['sline']:
+                print("Switching start and end lines")
+                old_eline       = kwargs['eline']
+                kwargs['eline'] = kwargs['sline']
+                kwargs['sline'] = old_eline
+
+            if kwargs['ecol'] <= kwargs['scol']:
+                print("Switching start and end cols")
+                old_ecol       = kwargs['ecol']
+                kwargs['ecol'] = kwargs['scol']
+                kwargs['scol'] = old_ecol
+
         run_atm_corr(
             Level1[sensor](inp_file, **kwargs),
             Level2_NETCDF(filename=out_file, overwrite=overwrite),

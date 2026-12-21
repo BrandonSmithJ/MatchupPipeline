@@ -1,7 +1,7 @@
 # Sensor aliases, where exactly one
 # must be found in the input filename
 SENSOR_ALIASES = {
-	'MSI'  : ['S2A', 'S2B'],
+	'MSI'  : ['S2A', 'S2B','S2C'],
 	'OLCI' : ['S3A', 'S3B'],
         'OCI'  : ['PACE']
         }

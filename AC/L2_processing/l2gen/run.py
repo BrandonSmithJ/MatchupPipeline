@@ -23,6 +23,7 @@ FILENAME = {
     'MSI'   : '**/manifest.safe',
     'S2A'   : '**/manifest.safe',
     'S2B'   : '**/manifest.safe',
+    'S2C'   : '**/manifest.safe',
     'OLCI'  : '**/xfdumanifest.xml',
     'S3A'   : '**/xfdumanifest.xml',
     'S3B'   : '**/xfdumanifest.xml',
