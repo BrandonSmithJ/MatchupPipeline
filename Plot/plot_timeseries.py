@@ -78,8 +78,16 @@ def extract_datetime(fname,sensor,index = 1):
     if sensor == 'MSI':
         datetime_convertor = '%Y%m%dT%H%M%S'
         index = 2
+    if sensor in ['OCI', 'PACE', 'PACE_OCI']:
+        datetime_convertor = '%Y%m%dT%H%M%S'
+        index = 1
     if sensor == 'MOD':
         out = [datetime.datetime.strptime(str(file_name[1:-8]),datetime_convertor) if type(file_name) == str else datetime.datetime.now() for file_name in fname ]
+    
+    elif sensor in ['OCI', 'PACE', 'PACE_OCI']:
+        # PACE OCI filenames are separated by periods (.) instead of underscores
+        out = [datetime.datetime.strptime(str(file_name).split('.')[index], datetime_convertor) if type(file_name) == str else datetime.datetime.now() for file_name in fname]
+        
     else:
         out = [datetime.datetime.strptime(str(file_name).split('_')[index],datetime_convertor) if type(file_name) == str and '-32768' not in file_name else datetime.datetime.now() for file_name in fname ]
     return out 
@@ -155,7 +163,7 @@ product_rename_dictionary = {'Chla'  : 'chla',
 
 
 def load_gathered_data(gathered_path,folder_names=[],products=[],overwrite=True,datasets=[]):
-    sensors        = ["MOD","MSI","OLI","VI","OLCI"] 
+    sensors        = ["MOD","MSI","OLI","VI","OLCI","OCI"] 
     atm_corrs      = ["aquaverse","l2gen","acolite","polymer"]
     if not len(datasets):
         datasets       = ["PC_1_OLI_Boston_N07_timeseries","MonoLake_1999_2024","SaltonSea_1999_2022","GSL_1999_2022","OLI_test_image_MS_AC","OLI_test_image_CB_subset","OLI_test_image_CB_ET42_EE31","OLI_test_image_Boston_timeseries","OLI_test_image_Erie_stations","OLI_test_image_Damariscotta_1",'OLI_test_image_Damariscotta_2',"OLI_test_image_Oyster_farm","OLI_test_image_Honga_TS_1","OLI_test_image_Honga_TS_2","OLI_test_image_Wachusett_reservoir_timeseries","OLI_test_image_Quabbin_reservoir_timeseries"] 
@@ -298,7 +306,13 @@ def average_output(datetimes,products,products_max=None,products_min=None):
     data = pd.DataFrame()
     import seaborn as sns
 
-    datetimes = [datetime.datetime.strptime(datetime.datetime.strftime(date_time, '%Y-%m-%d'),'%Y-%m-%d') for date_time in datetimes] 
+    datetimes = [
+                    datetime.datetime.strptime(datetime.datetime.strftime(date_time, '%Y-%m-%d'), '%Y-%m-%d') 
+                    if pd.notna(date_time) else date_time 
+                    for date_time in datetimes
+    ]
+
+    #datetimes = [datetime.datetime.strptime(datetime.datetime.strftime(date_time, '%Y-%m-%d'),'%Y-%m-%d') for date_time in datetimes] 
     data['datetimes']     = datetimes
     data['products']      = products
     if products_max is not None and products_min is not None:
@@ -370,7 +384,8 @@ def plot_products(gathered_data,insitu_data,save_location,products=['Rrs(443)','
                      'MSI' : 'X',
                      'MOD' : '.',
                      'VI'  : '.',
-                     'OLCI'  : 'o'}
+                     'OLCI': 'o',
+                     'OCI' : 'o', }
 
     alphas        = [0.8,0.35]
     if vary_colors_by_sensor:
@@ -379,6 +394,8 @@ def plot_products(gathered_data,insitu_data,save_location,products=['Rrs(443)','
                         'MOD':   {'aquaverse': 'xkcd:blue',      'acolite': 'xkcd:blue',     'l2gen': 'xkcd:blue',       'polymer':'xkcd:blue',       'cyan': 'xkcd:teal'},
                         'VI':    {'aquaverse': 'xkcd:dark pink', 'acolite': 'xkcd:dark pink','l2gen': 'xkcd:dark pink',  'polymer':'xkcd:dark pink',  'cyan': 'xkcd:dark pink'},
                         'OLCI':  {'aquaverse': 'xkcd:viridian',  'acolite': 'xkcd:viridian', 'l2gen': 'xkcd:viridian',   'polymer':'xkcd:viridian',   'cyan': 'xkcd:viridian'},
+                        'OCI':   {'aquaverse': 'xkcd:viridian',  'acolite': 'xkcd:viridian', 'l2gen': 'xkcd:viridian',   'polymer':'xkcd:viridian',   'cyan': 'xkcd:viridian'},
+
                         }    #[ 'k','xkcd:red']
     else:
         colors        = {'MSI':   {'aquaverse': 'xkcd:red',  'acolite': 'xkcd:violet', 'l2gen': 'xkcd:blue',  'polymer':'xkcd:slate green',  'cyan': 'xkcd:teal'},
@@ -386,7 +403,8 @@ def plot_products(gathered_data,insitu_data,save_location,products=['Rrs(443)','
                          'MOD':   {'aquaverse': 'xkcd:red',  'acolite': 'xkcd:violet', 'l2gen': 'xkcd:blue',  'polymer':'xkcd:slate green',  'cyan': 'xkcd:teal'},
                          'VI':    {'aquaverse': 'xkcd:red',  'acolite': 'xkcd:violet', 'l2gen': 'xkcd:blue',  'polymer':'xkcd:slate green',  'cyan': 'xkcd:teal'},
                          'OLCI':  {'aquaverse': 'xkcd:red',  'acolite': 'xkcd:violet', 'l2gen': 'xkcd:blue',  'polymer':'xkcd:slate green',  'cyan': 'xkcd:teal'},
-                        }
+                         'OCI':  {'aquaverse': 'xkcd:red',  'acolite': 'xkcd:violet', 'l2gen': 'xkcd:blue',  'polymer':'xkcd:slate green',  'cyan': 'xkcd:teal'},
+                         }
 
    # line_colors   = {'MSI':   {'aquaverse': 'xkcd:red',       'acolite': 'xkcd:red',      'l2gen': 'xkcd:red',       'polymer':'xkcd:red',      'cyan': 'xkcd:teal'},
    #                  'OLI':   {'aquaverse': 'xkcd:violet',    'acolite': 'xkcd:violet',   'l2gen': 'xkcd:violet',    'polymer':'xkcd:violet',   'cyan': 'xkcd:teal'},
@@ -421,7 +439,9 @@ def plot_products(gathered_data,insitu_data,save_location,products=['Rrs(443)','
                       "OLI":"Landsat-8/9",
                       "MOD":"MODIS",
                       "VI" :"VIIRS",
-                      "OLCI": "Sentinel-3"}
+                      "OLCI": "Sentinel-3",
+                      "OCI" : "PACE",
+                      }
 
 
     equivalent_Rrs = { 
@@ -530,7 +550,12 @@ def plot_products(gathered_data,insitu_data,save_location,products=['Rrs(443)','
 
                                         for min_location_insitu,insitu_datetime in enumerate(datetimes_in_insitu):
                                             abs_diff              = abs(datetimes_in-insitu_datetime)
-                                            min_location_gathered = np.argmin(abs_diff)
+                                            # Assuming abs_diff is a pandas Series or numpy array
+                                            if len(abs_diff) == 0 or (hasattr(abs_diff, 'isna') and abs_diff.isna().all()):
+                                                min_location_gathered = None  
+                                            else:
+                                                min_location_gathered = np.argmin(abs_diff)
+                                            #min_location_gathered = np.argmin(abs_diff)
 
                                             min_diff_gathered     = abs_diff[min_location_gathered]
                                             if min_diff_gathered < datetime.timedelta(1):

@@ -153,6 +153,9 @@ def extract_lat_lon(image):
     if 'longitude' in image.variables.keys() and 'latitude' in image.variables.keys():
         return image['latitude'][:], image['longitude'][:]
 
+    if 'Longitude' in image.variables.keys() and 'Latitude' in image.variables.keys():
+        return image['Latitude'][:], image['Longitude'][:]
+
     return image['navigation_data']['latitude'][:], image['navigation_data']['longitude'][:]
 
 def extract_data(image, avail_bands, req_bands, allow_neg=False, key='Rrs',apply_min_threshold = False,cholesky_min_val=1e-7):
@@ -276,10 +279,25 @@ def plot_products(sensor, inp_file, out_path, date, dataset, ac_method, product 
                         print("Renaming",acolite_key, acolite_key.replace('red_','').replace('blue_','').replace('SWIR_',''))
                         image.renameVariable(acolite_key, acolite_key.replace('red_','').replace('blue_','').replace('SWIR_',''))
 
-    image = Dataset(location)
+    image = Dataset(location, 'a' if sensor in ['VI'] and 'acolite' in str(location) else 'r')
+    
+    if sensor in ['VI'] and 'acolite' in str(location):
+        wavelength_rename_dict = {k: k.split('_')[0] + '_' +  k.split('_')[-1] for k in image.variables.keys() if ('Rrs_' in k or 'Rw' in k or 'rhos' in k) and 'unc' not in k}
+        for key, val in wavelength_rename_dict.items():
+            if 'I0' not in key and '_M' in key:
+                if 'Rrs_557' == val: val = 'Rrs_556'
+                if 'rhos_557' == val: val = 'rhos_556'
+                print('Rewriting ',key,' to ',val)
+                image.renameVariable(key,val)
+        image.close()
+        image = Dataset(location, 'r')
+
     im_lat, im_lon = extract_lat_lon(image)
     image = image['geophysical_data'] if ac_method == 'l2gen' else image if ac_method == 'acolite' else image
-    bands = sorted([int(k.replace('Rrs_', '').replace('Rw', '').replace('red_', '').replace('blue_', '').replace('SWIR_', '')) for k in image.variables.keys() if ('Rrs_' in k or 'Rw' in k) and 'unc' not in k]) #sorted([int(k.replace('Rrs_', '').replace('Rw', '')) for k in image.variables.keys() if ('Rrs_' in k or 'Rw' in k) and 'unc' not in k])
+    if sensor in ['VI'] and 'acolite' in str(location): 
+        bands = sorted([int(k.split('_')[-1]) for k in image.variables.keys() if ('Rrs_' in k or 'Rw' in k) and 'unc' not in k])
+    else:
+        bands = sorted([int(k.replace('Rrs_', '').replace('Rw', '').replace('red_', '').replace('blue_', '').replace('SWIR_', '').replace('nm', '')) for k in image.variables.keys() if ('Rrs_' in k or 'Rw' in k) and 'unc' not in k]) #sorted([int(k.replace('Rrs_', '').replace('Rw', '')) for k in image.variables.keys() if ('Rrs_' in k or 'Rw' in k) and 'unc' not in k])
 
     if not bands:
         bands = list(image['sensor_band_parameters'].variables['wavelength'][:])
@@ -299,10 +317,10 @@ def plot_products(sensor, inp_file, out_path, date, dataset, ac_method, product 
     #plot rgb with lat_lon overlay
     from pipeline.Plot.plot_RGB_site import overlay_sites
     from pipeline.utils.add_scale    import add_scale
-    if False:
+    if True:
         #from acolite.acolite.shared.rgb_stretch import rgb_stretch
         rgb_plot   = rgb_enhance_2(extract_data(image, bands, rgb_bands,key='rhos'))
-        site_name = str(inp_file.parent.stem).split('_')[-1][:-2]
+        site_name = str(inp_file.parent.stem).split('_')[-1]#[:-2]
         rgb_png   = '/'.join(png_filename.split('/')[:-1]) + '/' + '_'.join(png_filename.split('/')[-1].split('_')[1:-3]) + '_rgb.png'
         rgb_plot, extent_plot, (im_lat_plot, im_lon_plot)  = fix_projection(rgb_plot,im_lon,im_lat,reproject=False,nearestNeighborInterp=False, sparse_resample=True)
         

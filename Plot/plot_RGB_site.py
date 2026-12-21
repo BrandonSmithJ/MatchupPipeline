@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from datetime import datetime
 import numpy as np
-title_dictionary = {'KR': 'Klein River Lagoon', 'RV': 'Rietvlei Dam (Urban)','TW': 'Theewaterskloof Dam', 'ZK': 'Zeekoevlei Wetland (Urban)'}
+title_dictionary = {'KR': 'Klein River Estuary', 'RV': 'Rietvlei (Urban)','TW': 'Theewaterskloof Dam', 'ZK': 'Zeekoevlei (Urban)'}
 
 
 def overlay_sites(im_lat,im_lon,rgb,extent,site_name,sites_filename='/tis/m2cross/scratch/f003/roshea/matchup_pipeline_dev_test/roshea/SCRATCH/Gathered/PC_1_CyanoSCape/MSI/acolite/Imagery/pngs/AQV_20231017_S2A_MSIL1C_20231017T081931_N0509_R121_T34HBH_20231017T101938_acolite_rgb_sites.png'):
@@ -33,16 +33,20 @@ def overlay_sites(im_lat,im_lon,rgb,extent,site_name,sites_filename='/tis/m2cros
     plt.yticks(rotation=45, ha='right')
     title_text=''
     if site_name in title_dictionary.keys(): title_text = title_dictionary[site_name] 
-    dt = sites_filename.split('/')[-1].split('_')[3]
-    dt = datetime.strptime(dt.split('T')[0], '%Y%m%d')
-    dt_str = dt.strftime("%B %d, %Y")
+    try:
+        dt = sites_filename.split('/')[-1].split('_')[3]
+        dt = datetime.strptime(dt.split('T')[0], '%Y%m%d')
+        dt_str = dt.strftime("%B %d, %Y")
+    except:
+        dt_str='01 01, 2000'
     title_text = title_text+f' on {dt_str}'
     plt.title(title_text) 
     #x_lat,y_lon,z = find_nearest_lat_lon(im_lat, im_lon, target_lat, target_lon)
 
     #plt.scatter([z[1]], [z[0]], c='r', s=20, edgecolors='k',linewidth=0.5,zorder=99)
     for i,j in enumerate(target_stations):
-        plt.scatter(target_lon[i], target_lat[i], c=lat_lon_colors[i],marker=lat_lon_shapes[i], s=40, edgecolors='w',linewidth=0.15,zorder=99)
+        plt.scatter(target_lon[i], target_lat[i], c=lat_lon_colors[i],marker=lat_lon_shapes[i], s=60, edgecolors='w',linewidth=.01,zorder=99)
+        plt.scatter(target_lon[i], target_lat[i], c='white',marker='s', s=135, edgecolors='w',linewidth=.01,zorder=89)
     #degree_diff = np.abs(np.max(im_lon) - np.min(im_lon))
     #degree_diff*100
 

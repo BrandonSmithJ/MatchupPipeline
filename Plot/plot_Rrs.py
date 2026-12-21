@@ -211,26 +211,33 @@ def gen_RGB_aqv(base_dir):
     
     return rho_rc_rgb
 
-def find_Rrs_key(file2read_ar,prefix_Rrs,wavelength):
+def find_Rrs_key(file2read_ar,prefix_Rrs,wavelength,ac=None):
     offset=len(prefix_Rrs)
     keys_list = [i for i in file2read_ar.variables.keys() if prefix_Rrs in i and 'unc_' not in i]
     #print(keys_list,wavelength)
-    int_keys_list_bool = [np.abs(int(key[offset:])-wavelength) <5 for key in keys_list]
+    if ac=='ocsmart':
+        int_keys_list_bool = [np.abs(int(key[offset:])-wavelength) <5 for key in keys_list]
+    else:
+        int_keys_list_bool = [np.abs(int(key[offset:])-wavelength) <5 for key in keys_list]
     Rrs_key = keys_list[np.where(int_keys_list_bool)[0][0]] #np.where(int_keys_list_bool)[0][0]
     return Rrs_key
 
 def load_Rrs(base_dir, AQV_rrs_mask,pixel_bounds, wavelengths = [443,483,561,655],atm_corr='acolite',sensor='MSI',zoom_dict={'OLI':1/3,'MSI':1/2}):
     l8_ac = glob.glob(base_dir +f'/{atm_corr}.nc')[0]
     prefix_Rrs = 'Rw' if atm_corr == 'polymer' else 'Rrs_'
-    wavelength_swap = {'OLI2': {'acolite': {483: 482, 492:490},'polymer': {440: 443, 480:482, 560:561},'l2gen': {},},
-                       'OLI' : {'acolite': {483: 482, 492:490},'polymer': {440: 443, 480:482, 560:561},'l2gen': {},},
-                       'MSI' : {'acolite': {492:490,559:561,704:705,739:740,783:780},'polymer': {783:780},'l2gen': {442:443,492:490, 783:780},},}
+    wavelength_swap = {'OLI2': {'acolite': {483: 482, 492:490},'polymer': {440: 443, 480:482, 560:561},'l2gen': {},'ocsmart': {},},
+                       'OLI' : {'acolite': {483: 482, 492:490},'polymer': {440: 443, 480:482, 560:561},'l2gen': {},'ocsmart': {},},
+                       'MSI' : {'acolite': {492:490,559:561,704:705,739:740,783:780},'polymer': {783:780},'l2gen': {442:443,492:490, 783:780},'ocsmart': {},}                       }
     file2read_ar = netCDF4.Dataset(l8_ac,'r')
     AC_Rrs = {}
     if sensor == 'OLI' and 'LC09' in base_dir: sensor = 'OLI2'
     #print(wavelengths)
     for wavelength in wavelengths:
         
+        if atm_corr in ['ocsmart']: 
+            keys_list = [int(i[4:7]) for i in file2read_ar.variables.keys() if 'Rrs_' in i]
+            AC_Rrs[wavelength] = np.asarray(file2read_ar.variables[find_Rrs_key(file2read_ar,prefix_Rrs,wavelength,ac='ocsmart')])
+
         if atm_corr in ['acolite','polymer']: 
             keys_list = [int(i[4:]) for i in file2read_ar.variables.keys() if 'Rrs_' in i]
             #int_keys_list_bool = [np.abs(int(key[4:])-483) <5 for key in keys_list]
@@ -329,11 +336,11 @@ def plot_Rrs(base_dir,AC_Rrs,AQV_Rrs,l8_rgb,vbounds,wavelengths = [443,482,561,6
 
 def plot_Rrs_composite(out_path, AC_Rrs, AQV_Rrs, l8_rgb,vbounds,wavelengths = [443,482,561,655], atm_corrs = 'acolite', rgb = True, scene_id=""):
     from matplotlib.colors import LogNorm
-    fig, axs = plt.subplots(4, len(wavelengths), figsize=(18,16))
+    fig, axs = plt.subplots(5, len(wavelengths), figsize=(18,20))
     box = dict(boxstyle="square", ec= 'black', fc='white')    
     txt_x, txt_y = 0.0175, 0.936
     fsize = 16
-    atm_corr_labels = {'aquaverse':'AQUAVERSE','l2gen':'SeaDAS','polymer':'POLYMER','acolite':'ACOLITE'}
+    atm_corr_labels = {'aquaverse':'AQUAVERSE','l2gen':'SeaDAS','polymer':'POLYMER','acolite':'ACOLITE','ocsmart':'OCSMART',}
     for i,wavelength in enumerate(wavelengths):
         if rgb:
             axs[0,0+i].imshow(l8_rgb)
@@ -349,6 +356,7 @@ def plot_Rrs_composite(out_path, AC_Rrs, AQV_Rrs, l8_rgb,vbounds,wavelengths = [
         
         #print(atm_corrs)
         for j,atm_corr in enumerate(atm_corrs):
+            print(atm_corr)
             if rgb:
                 axs[1+j,0+i].imshow(l8_rgb)
             # z1_plot = axs[1+j,0+i].imshow(AC_Rrs[atm_corr][wavelength], vmin=vbounds['min'][wavelength], vmax=vbounds['max'][wavelength], cmap = 'jet')
@@ -572,7 +580,7 @@ def plot_Rrs_diff_composite(base_dir,AC_Rrs,AQV_Rrs,l8_rgb,wavelengths = [443,48
 ################
 def plot_OLI_Rrs(base_dir, scene_id, atm_corrs,sensor,out_path):
     Path(out_path).mkdir(parents=True, exist_ok=True)
-    atm_corrs_list = ['acolite','polymer','l2gen']
+    atm_corrs_list = ['acolite','polymer','l2gen','ocsmart']
     zoom_dict = {'OLI':1/3 ,'MSI':1/2}
     if len(glob.glob(base_dir +'/*RRS*nm.TIF')) and all([len(glob.glob(base_dir +f'/*{atm_corr}.nc'))  for atm_corr in atm_corrs_list]):
         nir_mask = nir_mask_gen(base_dir)
@@ -625,7 +633,10 @@ def plot_all_Rrs(base_dir, scene_id, sensor, out_path):
         
     if glob.glob(base_dir +'/*polymer.nc') != []:
         atm_corrs_list.append('polymer')
-        polymer_flag = True
+        polymer_flag = True    
+    if glob.glob(base_dir +'/*ocsmart.nc') != []:
+        atm_corrs_list.append('ocsmart')
+        ocsmart_flag = True
     
     #print(aqv_flag)
     #print(atm_corrs_list)
@@ -637,8 +648,8 @@ def plot_all_Rrs(base_dir, scene_id, sensor, out_path):
         land_masked = land_mask(base_dir)
         pixel_bounds = gen_pixel_bounds(image_shape=np.shape(land_masked))
         wavelengths = {
-                       'OLI': {'aquaverse':[443,482,561,655],'acolite':[443,483,561,655],'polymer':[440,480,560,655],'l2gen':[443,482,561,655],'output':[443,482,561,655]},
-                       'MSI': {'aquaverse':[443,490,560,665],'acolite':[443,492,560,665],'polymer':[443,490,560,665],'l2gen':[443,492,560,665,],'output':[443,490,560,665]},
+                       'OLI': {'ocsmart':[443,482,561,655], 'aquaverse':[443,482,561,655],'acolite':[443,483,561,655],'polymer':[440,480,560,655],'l2gen':[443,482,561,655],'output':[443,482,561,655]},
+                       'MSI': {'ocsmart':[443,490,560,665], 'aquaverse':[443,490,560,665],'acolite':[443,492,560,665],'polymer':[443,490,560,665],'l2gen':[443,492,560,665,],'output':[443,490,560,665]},
                        }
         if aqv_flag:
             AQV_Rrs, AQV_Rrs_mask = load_Rrs_aquaverse(base_dir, land_masked, scene_id, pixel_bounds, wavelengths = wavelengths[sensor]['aquaverse'],zoom_dict=zoom_dict)
@@ -722,15 +733,16 @@ if __name__ == '__main__':
     from pathlib import Path
     sensor = 'MSI'
     scene_id = 'S2A_MSIL1C_20201017T155251_N0500_R054_T18SUH_20230310T060014'
-    base_dir = '/tis/m2cross/scratch/f003/roshea/matchup_pipeline_dev_test/roshea/SCRATCH/Gathered/Scenes/MSI/S2A_MSIL1C_20201017T155251_N0500_R054_T18SUH_20230310T060014/out/PC_1_MSI_202405_CB0001'
+    base_dir = '/run/cephfs/m2cross_scratch/f003/roshea/matchup_pipeline_dev_test/roshea/SCRATCH/Gathered/Scenes/MSI/S2A_MSIL1C_20201017T155251_N0500_R054_T18SUH_20230310T060014/out/PC_1_MSI_2024_05_CB' #'/tis/m2cross/scratch/f003/roshea/matchup_pipeline_dev_test/roshea/SCRATCH/Gathered/Scenes/MSI/S2A_MSIL1C_20201017T155251_N0500_R054_T18SUH_20230310T060014/out/PC_1_MSI_202405_CB0001'
 
-    sensor = 'OLI'
-    scene_id = 'LC08_L1TP_019031_20230819_20230825_02_T1'
-    base_dir = '/tis/m2cross/scratch/f003/roshea/matchup_pipeline_dev_test/roshea/SCRATCH/Gathered/Scenes/OLI/LC08_L1TP_019031_20230819_20230825_02_T1/out/PC_1_OLI_202405_Erie0004'
+    #sensor = 'OLI'
+    #scene_id = 'LC08_L1TP_019031_20230819_20230825_02_T1'
+    #base_dir = '/run/cephfs/m2cross_scratch/f003/roshea/matchup_pipeline_dev_test/roshea/SCRATCH/Gathered/Scenes/OLI/LC08_L1TP_019031_20230819_20230825_02_T1/out/PC_1_OLI_2024_05_ERIE'
+    #base_dir = '/tis/m2cross/scratch/f003/roshea/matchup_pipeline_dev_test/roshea/SCRATCH/Gathered/Scenes/OLI/LC08_L1TP_019031_20230819_20230825_02_T1/out/PC_1_OLI_202405_Erie0004'
     
-    sensor = 'MSI'
-    scene_id = 'S2A_MSIL1C_20240418T161831_N0510_R040_T17TLG_20240418T201305'
-    base_dir = '/tis/m2cross/scratch/f003/roshea/matchup_pipeline_dev_test/roshea/SCRATCH/Gathered/Scenes/MSI/S2A_MSIL1C_20240418T161831_N0510_R040_T17TLG_20240418T201305/out/PC_1_OCI_4_MSI_Erie_OCI'
+    #sensor = 'MSI'
+    #scene_id = 'S2A_MSIL1C_20240418T161831_N0510_R040_T17TLG_20240418T201305'
+    #base_dir = '/tis/m2cross/scratch/f003/roshea/matchup_pipeline_dev_test/roshea/SCRATCH/Gathered/Scenes/MSI/S2A_MSIL1C_20240418T161831_N0510_R040_T17TLG_20240418T201305/out/PC_1_OCI_4_MSI_Erie_OCI'
 
     #sensor   = 'OLI'
     #scene_id = 'LC08_L1TP_020031_20240422_20240430_02_T1'
