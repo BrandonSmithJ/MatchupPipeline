@@ -124,11 +124,14 @@ def create_matchup_datasets_from_sources(in_situ_source,satellite_retrievals_sou
                          'VI'  : [0,14,'%Y%m%dT%H%M%S'],
                          'OCI' : [9,23,'%Y%m%dT%H%M%S'],
                          'EMIT': [17,31,'%Y%m%dT%H%M%S'],
-                         'OLI' : [17,25,'%Y%m%d']
+                         'OLI' : [17,25,'%Y%m%d'],
+                         'SD'  : [0,14,'%Y%m%d%H%M%S'],
                          }
     start,stop,format_ = start_stop_format[sensor] 
     if sensor == 'VI':
         rrs_df['scene_id'] = rrs_df['scene_id'].str.split('.', expand=True)[1]
+    if sensor == 'SD':
+        rrs_df['scene_id'] = rrs_df['scene_id'].str.replace(r'[._]', '', regex=True) #.str.replace('.','').replace('_','')
     if sensor == "OLI":
         OLI_scene_times = [find_scene_time(i) for i in rrs_df['scene_id'].values]
         rrs_df['scene_dt'] = [f"{row}T{val}" for row, val in zip(rrs_df['scene_id'].str[start:stop], OLI_scene_times)]
@@ -237,14 +240,13 @@ def create_matchup_datasets_from_sources(in_situ_source,satellite_retrievals_sou
     print("matchup df has: ", len(match_df), 'samples')
     return match_df
 
-#def main():
-if __name__ == "__main__":
+def create_matchups(dataset='PC_1_Aeronet',sensor="SD",ac_proc= "acolite",days_difference=1):
     "Create the matchup dataset"
-    dataset      = 'PC_1_Ben_Aeronet_lucinda' #MAJO_French_WI' # #Akash_MSI_matchups_V4'  #'PC_1_Aeronet_PVST' #'PC_1_COLOMBIA_MAJO' # 'PC_1_COLOMBIA_MAJO' # 'PC_1_Kiffney_100826' #'PC_1_WATERHYPERNETS_Coarse' #'PC_1_Ben_LST_Full' #'PC_1_Akash_OLI_matchups_V4'  #'PC_1_Ben_LST_Full' #'PC_1_Akash_OLI_matchups_V3' #'PC_1_Akash_OLI_matchups_V3' #'PC_1_Ben_Aeronet' #Akash_OLI_matchups_V3' #'PC_1_Akash_OLI_matchups_V2' #Aeronet #"GSL_1999_2025" #"PC_1_Chintan_matchups" #"PC_1_REMARCO"#"PC_1_Chintan_matchups" # "SaltonSea_1999_2025" #"SaltonSea_1999_2022" #'PC_1_MS_SouthAfricanDams'
-    sensor       = "OLI" #"MOD"
-    ac_proc      = "aquaverse" #"isofit"
-    days_difference = 1
-    sat_name_dict= {'MOD':'MODIS','VI':'VIIRS','OLCI':'OLCI',"OCI":"OCI", "MSI":"MSI","EMIT":"EMIT",'OLI':'OLI'}
+    #dataset      = 'PC_1_Aeronet' #MAJO_French_WI' # #Akash_MSI_matchups_V4'  #'PC_1_Aeronet_PVST' #'PC_1_COLOMBIA_MAJO' # 'PC_1_COLOMBIA_MAJO' # 'PC_1_Kiffney_100826' #'PC_1_WATERHYPERNETS_Coarse' #'PC_1_Ben_LST_Full' #'PC_1_Akash_OLI_matchups_V4'  #'PC_1_Ben_LST_Full' #'PC_1_Akash_OLI_matchups_V3' #'PC_1_Akash_OLI_matchups_V3' #'PC_1_Ben_Aeronet' #Akash_OLI_matchups_V3' #'PC_1_Akash_OLI_matchups_V2' #Aeronet #"GSL_1999_2025" #"PC_1_Chintan_matchups" #"PC_1_REMARCO"#"PC_1_Chintan_matchups" # "SaltonSea_1999_2025" #"SaltonSea_1999_2022" #'PC_1_MS_SouthAfricanDams'
+    #sensor       = "SD" #"MOD"
+   # ac_proc      = "acolite" #"isofit"
+    #days_difference = 1
+    sat_name_dict= {'MOD':'MODIS','VI':'VIIRS','OLCI':'OLCI',"OCI":"OCI", "MSI":"MSI","EMIT":"EMIT",'OLI':'OLI','SD':'SuperDove'}
     sat_name     = sat_name_dict[sensor]
 
     AERONET_BOOL = False
@@ -503,4 +505,6 @@ if __name__ == "__main__":
     #                           title="MDN prediction performance", maxv_b=[3], minv_b=[-1], ipython_mode=False)
 
     #out.savefig(f'/run/cephfs/m2cross_scratch/f003/roshea/matchup_pipeline_dev_test/roshea/SCRATCH/Plots/{dataset}/{dataset}_{sensor}_{ac_proc}_matchup_scatterplot_uncertainty.png',dpi=600)
+if __name__ == "__main__":
+    create_matchups(dataset='PC_1_Aeronet',sensor="SD",ac_proc= "acolite",days_difference=1)
 
