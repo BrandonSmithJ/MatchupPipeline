@@ -3,7 +3,10 @@ from .. import app
 from argparse import Namespace
 from ..utils.convert_tif_nc import convert_tif_nc
 from ..utils import Location
+from ..utils.append_ancillaries import append_ancillaries_main
 import numpy as np
+import os
+from pathlib import Path
 
 @app.task(bind=True, name='correct',queue='correct', priority=2, max_retries=0)
 def correct(self,
@@ -14,6 +17,31 @@ def correct(self,
     """ Atmospherically correct the given scene """
     print('Celery task ID is:',self.request.delivery_info['routing_key'],self.request.delivery_info)
     print("...end")
+
+    # Create the execution environment
+    #env = dict(os.environ)
+    #env.update({
+    #    'OCDATAROOT' : Path(global_config.ac_path['l2gen']).joinpath('share').as_posix(),
+    #    'OCVARROOT'  : Path(global_config.ac_path['l2gen']).joinpath('var').as_posix(),
+    #    'OCSSWROOT'  : Path(global_config.ac_path['l2gen']).as_posix(),     
+    #})
+    #os.environ["PATH"] = f"{os.environ['OCSSWROOT']}:{os.environ['PATH']}"
+    
+    #command = f"source {ocssw_root}/OCSSW_bash.env && env"
+
+    # Run the command and capture the output
+    #proc = subprocess.Popen(command, stdout=subprocess.PIPE, shell=True, executable='/bin/bash')
+    #lines = proc.communicate()[0].decode('utf-8').splitlines()
+
+    # Load the environment variables into the current Python process
+    #for line in lines:
+    #    if '=' in line:
+    #        key, value = line.split('=', 1)
+    #        print(key,value)
+    #        os.environ[key] = value
+
+
+
     inp_path = (sample_config['scene_path']
              if sample_config['scene_path'].exists() else 
                 sample_config['scene_path'].parent)
@@ -44,6 +72,11 @@ def correct(self,
     if not global_config.apply_bounding_box: kwargs['location'] = None
     if ac_method == 'aquaverse': kwargs.update({'prod_level': global_config.aquaverse_prod_level})
     kwargs['correction_path'] = AC_FUNCTIONS[ac_method](**kwargs)
+    
+    if global_config.append_ancillaries: 
+        print('Appending ancillaries...')
+        append_ancillaries_main(out_path)
+
     if ac_method == 'aquaverse': kwargs['correction_path']  = convert_tif_nc(str(out_path)+'/')
     if global_config.remove_L1_tile: 
         for L1A_path in list(inp_path.glob('**/*.L1A*')):
@@ -54,5 +87,7 @@ def correct(self,
             L1B_path.unlink()
     kwargs.update(sample_config)
     kwargs.update({'ac_method': ac_method})
+
+
 
     return kwargs

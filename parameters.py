@@ -167,6 +167,11 @@ parser.add_argument('--save_L2R', action='store_true',
 parser.add_argument('--aquaverse_prod_level', type=int,
     default=config.aquaverse_prod_level,
     help='Level of aquaverse product produced. 1: rhos, 2: Rrs, 3: downstream products')
+
+parser.add_argument('--append_ancillaries', action='store_true',
+    default=config.append_ancillaries,
+    help='Appends ancillaries to L2 product, if true')
+
 #===================================
 #    Data Extraction Parameters
 #===================================
