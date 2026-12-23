@@ -9,7 +9,7 @@ from .OLCI  import OLCI
 from .OLI   import OLI 
 from .TM    import TM 
 from .VI    import VI 
-
+from .SD    import SD
 
 # Dictionary mapping sensor to the respective search/download API 
 # object used for that sensor
@@ -30,4 +30,5 @@ API = {
 	'VI'    : VI,
         'OCI'   : OCI,
         'EMIT'  : EMIT,
+        'SD'    : SD,
 }

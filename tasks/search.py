@@ -241,7 +241,7 @@ def download(self,
         with outpath.joinpath('completed.csv').open('a+') as f:
             f.write(f'{scene_id}, {successful_search}\n')
     write_complete_file(outpath,scene_id,sensor,dataset)
-    assert(0)
+   # assert(0)
 
     return kwargs
 

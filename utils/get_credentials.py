@@ -41,7 +41,8 @@ def get_credentials(site: str) -> Union[list, str]:
         'scihub.copernicus.eu',           # Username + Password
         'urs.earthdata.nasa.gov',         # Username + Password
         'ladsweb.modaps.eosdis.nasa.gov', # API Key
-    ]
+        'planet'                          # API Key
+        ]
     assert_contains(valid_sites, site=site)
     path=Path(auth_folder).joinpath(f'{site}.txt')
     print("Loading authentication files from path:",path)

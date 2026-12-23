@@ -39,6 +39,7 @@ VALID = [
     'PACE',
     'OCI',
     'VI',
+    'SD',
     ]
 
 
